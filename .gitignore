@@ -1,0 +1,6 @@
+*.xlsx
+*.xlsx
+bin/
+.gomodcache/
+policies/
+*.db
