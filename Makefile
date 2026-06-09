@@ -8,7 +8,9 @@ FORKLIFT_TMP_DIR       := /tmp/forklift-policies
 OPA_POLICIES_FOLDER    := ./policies
 FORKLIFT_POLICIES_PATH := validation/policies/io/konveyor/forklift/vmware
 
-.PHONY: build clean lint test container setup-opa-policies clean-opa-policies
+REGISTRY    := quay.io/ctupangiu/rvtools-parser
+
+.PHONY: build clean lint test container push setup-opa-policies clean-opa-policies
 
 build:
 	go build $(LDFLAGS) -o bin/$(BINARY_NAME) .
@@ -24,6 +26,12 @@ test:
 
 container:
 	podman build -f Containerfile -t $(IMAGE_NAME):$(VERSION) .
+
+push: container
+	podman tag $(IMAGE_NAME):$(VERSION) $(REGISTRY):$(VERSION)
+	podman tag $(IMAGE_NAME):$(VERSION) $(REGISTRY):latest
+	podman push $(REGISTRY):$(VERSION)
+	podman push $(REGISTRY):latest
 
 setup-opa-policies:
 	@echo "Downloading OPA policies from forklift..."

@@ -1,10 +1,11 @@
-FROM golang:1.25 AS builder
+FROM --platform=linux/amd64 registry.access.redhat.com/ubi9/go-toolset AS builder
 
-WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
+
+USER 0
 COPY . .
-RUN CGO_ENABLED=0 go build -ldflags "-X main.version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)" -o /rvtools-job-parser .
+RUN go build -buildvcs=false -ldflags "-X main.version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)" -o /rvtools-job-parser .
 
 FROM registry.access.redhat.com/ubi9/ubi-minimal AS opa-builder
 
@@ -17,8 +18,13 @@ RUN mkdir -p policies forklift && \
       -name '*.rego' ! -name '*_test.rego' -exec cp {} policies/ \; && \
     rm -rf forklift main.tar.gz
 
-FROM gcr.io/distroless/static:nonroot
-COPY --from=builder /rvtools-job-parser /rvtools-job-parser
+FROM --platform=linux/amd64 registry.access.redhat.com/ubi9/ubi-minimal
+
+RUN microdnf install -y ca-certificates tzdata && microdnf clean all
+
+WORKDIR /app
+COPY --from=builder /rvtools-job-parser /app/rvtools-job-parser
 COPY --from=opa-builder /app/policies /app/policies
-USER nonroot:nonroot
-ENTRYPOINT ["/rvtools-job-parser"]
+
+USER 1001
+ENTRYPOINT ["/app/rvtools-job-parser"]
